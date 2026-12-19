@@ -1,0 +1,29 @@
+name: Test CareerAtlas
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          python scripts/build_snapshot.py
+          python tests/test_data.py
+          node --check docs/app.js
+      - run: |
+          npm install --no-save playwright@1.52.0
+          npx playwright install --with-deps chromium
+      - run: |
+          python -m http.server 8765 --bind 127.0.0.1 --directory docs &
+          node tests/browser.cjs

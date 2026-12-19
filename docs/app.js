@@ -1,0 +1,39 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const labels={
+th:{explore:'สำรวจอาชีพ',compare:'เปรียบเทียบ',sources:'แหล่งข้อมูล',heroLabel:'ฐานข้อมูลอาชีพเพื่อทุกคน',heroTitle:'ค้นพบเส้นทางอาชีพของคุณ',heroCopy:'เรียนรู้โลกของการทำงาน สำรวจหน้าที่ ทักษะ และความพร้อมของแต่ละอาชีพจากข้อมูลที่ตรวจสอบได้',start:'เริ่มสำรวจอาชีพ →',total:'อาชีพที่บันทึก',categories:'หมวดอาชีพ',translated:'ชื่อภาษาไทย',version:'เวอร์ชันข้อมูล',scope:'ข้อมูลอ้างอิงตลาดแรงงานสหรัฐฯ · คำแปลไทยมีบางส่วน · ข้อมูลที่ไม่มีจะแสดงตามจริง',directory:'สารานุกรมอาชีพ',searchLabel:'ค้นหา',category:'หมวดหมู่',zone:'ระดับความพร้อม (Job Zone)',reset:'ล้างตัวกรอง',prev:'ก่อนหน้า',next:'ถัดไป',compareLabel:'เปรียบเทียบอาชีพ',clear:'ล้างรายการ',compareHelp:'เลือกอาชีพได้สูงสุด 3 รายการเพื่อเปรียบเทียบหมวดอาชีพ ระดับความพร้อม และทักษะ',updates:'สถานะข้อมูล',download:'ฐานข้อมูล JSON',footer:'สารานุกรมอาชีพเพื่อการเรียนรู้ ไม่ใช่เว็บไซต์จัดหางาน',privacy:'ความเป็นส่วนตัว',terms:'เงื่อนไข',all:'ทั้งหมด',detail:'ดูรายละเอียด →',add:'+ เปรียบเทียบ',remove:'✓ เลือกแล้ว',missing:'ยังไม่มีคำแปลชื่ออาชีพ',noResults:'ไม่พบอาชีพ ลองเปลี่ยนคำค้นหรือตัวกรอง',empty:'ยังไม่ได้เลือกอาชีพ',limit:'เลือกได้สูงสุด 3 อาชีพ',skills:'ทักษะสำคัญ',na:'ไม่มีข้อมูล',placeholder:'เช่น นักวิทยาศาสตร์, engineer, 15-2051',found:'ผลลัพธ์',updated:'ข้อมูลล่าสุด',error:'โหลดฐานข้อมูลไม่สำเร็จ กรุณาเปิดผ่านเว็บเซิร์ฟเวอร์และลองใหม่',unknown:'ไม่ระบุ'},
+en:{explore:'Explore careers',compare:'Compare careers',sources:'Sources',heroLabel:'CAREER KNOWLEDGE FOR EVERYONE',heroTitle:'Find your next career direction',heroCopy:'Explore real occupations, discover their tasks and skills, and compare career preparation using traceable data.',start:'Explore careers →',total:'Occupations',categories:'Career groups',translated:'Thai titles',version:'Data version',scope:'US occupational data · Partial Thai translations · Missing data is marked explicitly',directory:'CAREER DIRECTORY',searchLabel:'Search',category:'Category',zone:'Preparation (Job Zone)',reset:'Reset filters',prev:'Previous',next:'Next',compareLabel:'CAREER COMPARISON',clear:'Clear selection',compareHelp:'Choose up to three occupations to compare career groups, preparation and skills.',updates:'Data status',download:'JSON database',footer:'An educational career encyclopedia, not a recruitment site.',privacy:'Privacy',terms:'Terms',all:'All',detail:'Career details →',add:'+ Compare',remove:'✓ Selected',missing:'Thai title not yet available',noResults:'No occupations found. Try a different search or filter.',empty:'No careers selected yet.',limit:'Select up to three careers.',skills:'Top rated skills',na:'Not available',placeholder:'e.g. scientist, engineer, 15-2051',found:'results',updated:'Data updated',error:'Could not load the database. Open through a web server and retry.',unknown:'Unknown'}};
+let lang='th', db, page=1, chosen=new Set(), limit=18;
+const t=k=>labels[lang][k];
+const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n};
+const category=g=>db.groups[g][lang==='th'?1:0];
+const name=c=>lang==='th'&&c.thai?c.thai:c.title;
+const titleSecondary=c=>lang==='th'&&c.thai?c.title:(c.thai||t('missing'));
+const num=n=>n.toLocaleString(lang==='th'?'th-TH':'en-US');
+function option(value,text){const o=el('option','',text);o.value=value;return o}
+function filterOptions(){
+ let g=$('group').value,z=$('zone').value;
+ $('group').replaceChildren(option('',t('all')),...Object.keys(db.groups).filter(k=>db.careers.some(c=>c.group===k)).map(k=>option(k,category(k))));
+ $('zone').replaceChildren(option('',t('all')),...[1,2,3,4,5].map(x=>option(String(x),'Job Zone '+x)),option('unknown',t('unknown')));
+ $('group').value=g;$('zone').value=z;
+ $('chips').replaceChildren(...['','15','19','17','45','13','29'].map(k=>{let b=el('button','chip',k?category(k):t('all'));b.dataset.group=k;b.type='button';b.classList.toggle('active',g===k);b.addEventListener('click',()=>{$('group').value=k;page=1;render()});return b}));
+}
+function filtered(){
+ const q=$('search').value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean), g=$('group').value,z=$('zone').value;
+ return db.careers.filter(c=>(!g||c.group===g)&&(!z||(z==='unknown'?c.zone===null:String(c.zone)===z))&&q.every(term=>[c.title,c.thai,c.id,c.description,db.groups[c.group].join(' '),...c.skills].join(' ').toLocaleLowerCase().includes(term)));
+}
+function toggle(id){if(chosen.has(id))chosen.delete(id);else if(chosen.size<3)chosen.add(id);else{$('status').textContent=t('limit');return}render()}
+function card(c){
+ let a=el('article','career-card'), top=el('div','card-top');top.append(el('span','category-tag',category(c.group)),el('span','',c.id));a.append(top,el('h3','',name(c)),el('p','subtitle',titleSecondary(c)),el('p','desc',c.description));
+ let actions=el('div','card-actions'), link=el('a','',t('detail'));link.href='career/'+c.id+'.html';let b=el('button',chosen.has(c.id)?'selected':'',chosen.has(c.id)?t('remove'):t('add'));b.type='button';b.setAttribute('aria-pressed',String(chosen.has(c.id)));b.setAttribute('aria-label',t('add')+' '+c.title);b.addEventListener('click',()=>toggle(c.id));actions.append(link,b);a.append(actions);return a;
+}
+function compare(){let box=$('comparison');box.replaceChildren();if(!chosen.size){box.append(el('p','panel',t('empty')));return}let row=el('div','compare-grid');for(let id of chosen){let c=db.careers.find(c=>c.id===id), p=el('article','panel');p.append(el('h3','',name(c)),el('p','muted',c.id+' · '+category(c.group)),el('p','',t('zone')+': '+(c.zone??t('na'))),el('strong','',t('skills')));let ul=el('ul');for(let s of c.skills.length?c.skills:[t('na')])ul.append(el('li','',s));let b=el('button','outline',t('remove'));b.addEventListener('click',()=>toggle(id));p.append(ul,b);row.append(p)}box.append(row)}
+function render(){let all=filtered(),pages=Math.max(1,Math.ceil(all.length/limit));page=Math.min(page,pages);$('count').textContent=num(all.length)+' '+t('found');$('results').replaceChildren(...all.slice((page-1)*limit,page*limit).map(card));$('status').textContent=all.length?'':t('noResults');$('page').textContent=page+' / '+pages;$('prev').disabled=page<=1;$('next').disabled=page>=pages;document.querySelectorAll('.chip').forEach(b=>b.classList.toggle('active',b.dataset.group===$('group').value));compare()}
+function translate(){document.documentElement.lang=lang;document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i));$('lang').textContent=lang==='th'?'EN':'TH';$('search').placeholder=t('placeholder');if(!db)return;filterOptions();$('updateLog').textContent=t('updated')+': '+db.updated+' · O*NET® '+db.version+' Database · '+num(db.careers.length)+' '+t('found');render()}
+$('lang').addEventListener('click',()=>{lang=lang==='th'?'en':'th';translate()});
+for(let id of ['search','group','zone'])$(id).addEventListener(id==='search'?'input':'change',()=>{page=1;render()});
+$('reset').addEventListener('click',()=>{$('search').value=$('group').value=$('zone').value='';page=1;render()});
+$('prev').addEventListener('click',()=>{page=Math.max(1,page-1);render();$('explore').scrollIntoView()});
+$('next').addEventListener('click',()=>{page++;render();$('explore').scrollIntoView()});
+$('clearCompare').addEventListener('click',()=>{chosen.clear();render()});
+fetch('data/careers.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(data=>{db=data;$('total').textContent=num(db.careers.length);$('categories').textContent=num(new Set(db.careers.map(c=>c.group)).size);$('translated').textContent=num(db.careers.filter(c=>c.thai).length);$('version').textContent=db.version;translate()}).catch(()=>{$('status').textContent=t('error');document.querySelectorAll('.filters button,.filters input,.filters select,#prev,#next,#clearCompare').forEach(n=>n.disabled=true)});

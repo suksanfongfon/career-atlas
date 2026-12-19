@@ -1,0 +1,7 @@
+docs/career/
+docs/data/
+docs/sitemap.xml
+docs/robots.txt
+__pycache__/
+node_modules/
+*.png

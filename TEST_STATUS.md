@@ -1,0 +1,1 @@
+Tested locally: 4 data/schema/provenance/page tests, JavaScript syntax. Browser test script supplied; local browser unavailable (Chromium binary missing and download blocked). GitHub Actions browser test pending.

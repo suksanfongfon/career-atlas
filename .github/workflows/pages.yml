@@ -1,0 +1,42 @@
+name: Publish CareerAtlas (approval required)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 23 * * *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: career-atlas-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: vars.PAGES_APPROVED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python scripts/build_snapshot.py
+          python tests/test_data.py
+        env:
+          SITE_URL: https://${{ github.repository_owner }}.github.io/career-atlas
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+  deploy:
+    if: vars.PAGES_APPROVED == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
